@@ -1,0 +1,39 @@
+#!/bin/sh
+# VBoxStop - stopping virtual machines
+
+VMFOLDER=$(vboxmanage list systemproperties | grep "Default machine folder" | cut -d':' -f 2)
+SHUTDOWNLIST="$VMFOLDER/shutdown.list"
+
+stop ()
+{
+ grep $1 $SHUTDOWNLIST &> /dev/null
+ if [ "$?" -eq 0 ]; then
+    echo saving $1
+    vboxmanage controlvm $1 savestate
+ else
+    vboxmanage showvminfo $1 --machinereadable | grep GuestOSType | grep Linux &> /dev/null
+    if [ "$?" -eq 0 ]; then
+       echo sudo poweroff $1
+       ssh $1 sudo poweroff
+    else
+       echo acpipowerbutton $1
+    vboxmanage controlvm $1 acpipowerbutton
+    fi
+ fi
+}
+
+for mach in `VBoxManage list runningvms | grep -E '"\w+"' -o | grep -E '\w+' -o`
+do
+stop $mach
+done
+
+while [ -n "`VBoxManage list runningvms`" ]
+do
+  echo "Wait for: `VBoxManage list runningvms`"
+  sleep 5
+done
+
+echo "Shutdown now"
+sudo poweroff
+
+
